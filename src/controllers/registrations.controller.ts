@@ -55,8 +55,8 @@ export async function createRegistration(req: Request, res: Response) {
       medical_info, emergency_name, emergency_phone, emergency_relation,
     } = req.body;
 
-    // Validasi Field Wajib
-    if (!email || !full_name || !nik || !whatsapp || !gender || !address || !shirt_size || !category) {
+    // Validasi Field Wajib (category TIDAK wajib — event ini kategori tunggal "Umum")
+    if (!email || !full_name || !nik || !whatsapp || !gender || !address || !shirt_size) {
       return res.status(400).json({ message: "Field tidak lengkap" });
     }
 
@@ -78,7 +78,8 @@ export async function createRegistration(req: Request, res: Response) {
     }
 
     // --- ðŸ’° STEP 3: PRICING & NORMALISASI ---
-    const normalizedCategory = category.charAt(0).toUpperCase() + category.slice(1).toLowerCase();
+    // Event ini kategori TUNGGAL: semua peserta = "Umum" (abaikan input apa pun).
+    const normalizedCategory = "Umum";
     const normalizedShirtSize = shirt_size.toUpperCase();
     const pricing = await getPricing();
 
