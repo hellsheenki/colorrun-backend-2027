@@ -1,0 +1,8 @@
+node_modules
+dist
+.env
+*.zip
+*.log
+# dev tool preview BIB (lokal)
+preview-bib.js
+bib-preview.png

@@ -1,0 +1,221 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum RegistrationStatus {
+  DRAFT
+  CONFIRMED
+  AGREED_TERMS
+  BIB_ASSIGNED
+  PAYMENT_PENDING
+  PAID
+  EXPIRED
+  CANCELLED
+}
+
+enum ShirtSize {
+  XXS
+  XS
+  S
+  M
+  L
+  XL
+  XXL
+  XXXL
+  XXXXL
+}
+
+enum Category {
+  Pelajar
+  Umum
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  EXPIRED
+  FAILED
+}
+
+enum DiscountType {
+  FIXED
+  PERCENT
+}
+
+model SystemConfig {
+  id                Int      @id @default(1)
+
+  // --- CONTROL & S&K ---
+  maintenanceMode   Boolean  @default(false)
+  // Catatan: kolom TEXT/LONGTEXT di MySQL tidak boleh punya literal DEFAULT,
+  // jadi nilai default diisi lewat prisma/seed.ts (upsert SystemConfig id=1).
+  maintenanceMsg    String   @db.Text
+  rules             String   @db.LongText
+
+  // --- PRICING (3 FASE IDENTIK) ---
+  priceEarlyBird    Int      @default(145000)
+  pricePresale      Int      @default(170000)
+  priceNormal       Int      @default(195000)
+  serviceFee        Int      @default(5000)
+
+  // --- KUOTA PER TIER (max slot). 0 = tanpa batas / unlimited ---
+  quotaEarlyBird    Int      @default(0)
+  quotaPresale      Int      @default(0)
+  quotaNormal       Int      @default(0)
+
+  // --- SCHEDULER (3 FASE IDENTIK) ---
+  earlyBirdStart    DateTime
+  earlyBirdEnd      DateTime
+  presaleStart      DateTime
+  presaleEnd        DateTime
+  normalStart       DateTime
+  normalEnd         DateTime
+
+  // --- EVENT INFO ---
+  routeMapUrl       String?  @db.Text
+  locationName      String   @default("Alun Alun Taman Merdeka Pangkalpinang")
+  racepackDate      String   @default("23, 24, 25 April 2026")
+  operationalHours  String   @default("16.00 - 22.00")
+
+  updatedAt         DateTime @updatedAt
+
+  @@map("systemconfig")
+}
+
+// =====================================================================
+// PESERTA (identitas diri + data medis + kontak darurat).
+// Dipecah dari Registration agar PII/medis terpisah dari data entri event.
+// Satu Participant berelasi ke satu (atau lebih) Registration.
+// =====================================================================
+model Participant {
+  id                Int       @id @default(autoincrement())
+  nik               String
+  fullName          String
+  email             String
+  whatsapp          String
+  gender            String
+  address           String    @db.Text
+  dateOfBirth       DateTime?
+
+  // --- DATA MEDIS ---
+  bloodType         String?
+  medicalInfo       String?   @db.Text
+
+  // --- KONTAK DARURAT ---
+  emergencyName     String?
+  emergencyPhone    String?
+  emergencyRelation String?
+
+  registrations     Registration[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([nik])
+  @@index([email])
+
+  @@map("participant")
+}
+
+// =====================================================================
+// REGISTRASI (entri event: tier harga, kategori, ukuran kaos, status).
+// Identitas peserta -> Participant; nomor BIB & racepack -> RacePack.
+// =====================================================================
+model Registration {
+  id                Int                @id @default(autoincrement())
+  registrationCode  String             @unique
+  participantId     Int
+
+  shirtSize         ShirtSize
+  category          Category
+  priceCategory     String             // 'early_bird' | 'presale' | 'normal'
+  priceAmount       Int
+  couponCode        String?
+  status            RegistrationStatus
+  confirmedAt       DateTime?
+  termsApprovedAt   DateTime?
+  paidAt            DateTime?
+
+  participant       Participant        @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  racePack          RacePack?
+  Payment           Payment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([participantId])
+  @@index([status, updatedAt])
+  @@index([status, priceCategory])
+
+  @@map("registration")
+}
+
+// =====================================================================
+// RACEPACK (nomor BIB + nama BIB + status pengambilan racepack).
+// Dibuat saat BIB di-assign (opsional 1:1 terhadap Registration).
+// =====================================================================
+model RacePack {
+  id              Int          @id @default(autoincrement())
+  registrationId  Int          @unique
+  bibNumber       Int?         @unique
+  bibName         String?
+  isRacepackTaken Boolean      @default(false)
+  racepackTakenAt DateTime?
+
+  registration    Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("racepack")
+}
+
+model Payment {
+  id             Int           @id @default(autoincrement())
+  orderId        String        @unique
+  registrationId Int
+
+  originalAmount Int
+  amount         Int
+  discountAmount Int           @default(0)
+  couponCode     String?
+
+  status         PaymentStatus
+  snapToken      String?
+  paymentType    String?
+  paidAt         DateTime?
+
+  registration   Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([registrationId, createdAt])
+  @@index([status])
+
+  @@map("payment")
+}
+
+model Coupon {
+  id            Int          @id @default(autoincrement())
+  code          String       @unique
+  discountType  DiscountType @default(FIXED) // Biar fleksibel kedepannya
+  discountValue Int
+  maxUsage      Int?
+  usedCount     Int          @default(0)
+  isActive      Boolean      @default(true)
+
+  // RENTANG WAKTU SULTAN
+  startDate     DateTime     @default(now())
+  endDate       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("coupon")
+}

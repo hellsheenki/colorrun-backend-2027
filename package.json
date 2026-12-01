@@ -1,0 +1,48 @@
+{
+  "name": "colorrun-backend",
+  "version": "1.0.0",
+  "description": "Backend for Djoeang Color Run 2027",
+  "main": "index.js",
+  "scripts": {
+    "dev": "ts-node-dev --respawn src/server.ts",
+    "build": "prisma generate && tsc && cpx \"assets/**/*\" dist/assets",
+    "postinstall": "prisma generate",
+    "start": "node dist/server.js"
+  },
+  "keywords": [],
+  "author": "Ismail Maziidi",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@prisma/client": "^6.16.1",
+    "axios": "^1.13.5",
+    "cors": "^2.8.6",
+    "dayjs": "^1.11.19",
+    "dotenv": "^17.2.3",
+    "exceljs": "^4.4.0",
+    "express": "^5.2.1",
+    "midtrans-client": "^1.4.3",
+    "node-cron": "^4.2.1",
+    "nodemailer": "^8.0.1",
+    "prisma": "^6.16.1",
+    "resend": "^6.9.1",
+    "uuid": "^13.0.0"
+  },
+  "devDependencies": {
+    "@types/axios": "^0.9.36",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/midtrans-client": "^1.4.0",
+    "@types/node": "^25.6.0",
+    "@types/node-cron": "^3.0.11",
+    "@types/nodemailer": "^7.0.9",
+    "cpx": "^1.5.0",
+    "ts-node": "^10.9.2",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.9.3"
+  },
+  "prisma": {
+    "seed": "ts-node prisma/seed.ts"
+  }
+}
